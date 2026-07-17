@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+venv312/
+.venv/
+env/
+ENV/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Model files (already tracked via Git LFS or committed separately)
+# Uncomment below if you DON'T want to track large model files:
+# *.keras
+# *.caffemodel
+# *.hdf5
+# *.h5
+
+# Logs
+*.log
+logs/
+
+# Environment variables
+.env
+.env.*
+
+# Temporary / test files
+*.tmp
+*.bak
+
+# Training data (too large for git)
+train/angry/
+train/disgust/
+train/fear/
+train/happy/
+train/neutral/
+train/sad/
+train/surprise/
