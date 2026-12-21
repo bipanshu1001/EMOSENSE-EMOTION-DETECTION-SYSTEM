@@ -1,56 +1,61 @@
 # EmoSense 🎭
 ### Real-Time Facial Emotion Detection System
 
-> CNN-based emotion recognition from live webcam feed — trained on FER-2013, deployed with FastAPI and OpenCV at ~25 FPS.
+> Detects 7 facial emotions in real time from a live webcam feed. Built with a FastAPI + WebSocket backend, an OpenCV face-detection pipeline, and a browser-based UI.
 
 ---
 
 ## 📌 Overview
 
-EmoSense is a deep learning system that detects **7 facial emotions in real time** from a live webcam stream. It uses a Convolutional Neural Network (CNN) trained on the FER-2013 dataset and deploys inference through an OpenCV pipeline backed by a FastAPI server.
+EmoSense is a real-time facial emotion recognition system. A browser captures webcam frames and streams them to a **FastAPI** backend over a **WebSocket**; the backend runs face detection and emotion classification and streams the results back for live, on-screen overlay.
+
+The project has **two tracks**:
+
+1. **Inference / deployment track** — the live API uses the **DeepFace** library for emotion analysis, chosen for stability and speed in the real-time demo.
+2. **Model-training track** — a separate training pipeline (`train_emotion_model.py`) fine-tunes an **EfficientNetB0** transfer-learning model on FER-2013, reaching **~64.7% validation accuracy** (near human-level on this benchmark).
 
 | Property | Detail |
 |---|---|
-| **Model** | Custom CNN (TensorFlow / Keras) |
+| **Deployed inference** | DeepFace (`detector_backend='opencv'`) |
+| **Trained model** | EfficientNetB0 transfer learning (ImageNet → FER-2013) |
 | **Dataset** | FER-2013 (35,887 images, 7 emotion classes) |
-| **Validation Accuracy** | 64.7% |
-| **Inference Speed** | ~25 FPS (real-time) |
+| **Validation accuracy (trained model)** | ~64.7% |
 | **Backend** | FastAPI + WebSocket |
-| **Frontend** | OpenCV webcam pipeline |
+| **Face detector** | OpenCV SSD (ResNet-10, `res10_300x300`) / DeepFace backend |
+| **Frontend** | HTML + JavaScript webcam client (`frontend.html`) |
 
 ---
 
 ## 🎯 Emotion Classes
 
-The model detects the following 7 emotions:
-
-| Label | Emotion |
-|---|---|
-| 0 | Angry |
-| 1 | Disgust |
-| 2 | Fear |
-| 3 | Happy |
-| 4 | Sad |
-| 5 | Surprise |
-| 6 | Neutral |
+Angry · Disgust · Fear · Happy · Sad · Surprise · Neutral
 
 ---
 
 ## 🗂️ Project Structure
 
 ```
-EmoSense/
-├── model/
-│   ├── train.py              # CNN training script
-│   ├── model.py              # Model architecture definition
-│   └── emosense_model.h5     # Saved trained model weights
-├── backend/
-│   ├── main.py               # FastAPI server with WebSocket support
-│   └── inference.py          # Real-time prediction pipeline
-├── frontend/
-│   └── index.html            # Browser-based webcam UI
-├── data/
-│   └── fer2013.csv           # FER-2013 dataset (download separately)
+EMOSENSE-EMOTION-DETECTION-SYSTEM/
+├── main.py                       # FastAPI app entry (mounts health + detection routers)
+├── train_emotion_model.py        # EfficientNetB0 transfer-learning training script
+├── download_model.py             # fetches the OpenCV SSD face-detector weights
+├── download_model_alt.py         # alternate download helper
+├── services/
+│   └── emotion_service.py        # DeepFace-based emotion inference
+├── routers/
+│   ├── detection.py              # POST /detect/image, WS /detect/ws
+│   ├── health.py                 # GET /health
+│   └── emotions.py               # emotion metadata endpoints
+├── models/
+│   └── schemas.py                # Pydantic request/response schemas
+├── core/
+│   └── config.py                 # app settings
+├── utils/
+│   └── validators.py             # input validation helpers
+├── frontend.html                 # browser webcam UI (WebSocket client)
+├── emotion_model.keras           # trained EfficientNetB0 model (from training script)
+├── res10_300x300_ssd_iter_140000.caffemodel
+├── deploy.prototxt               # OpenCV SSD face-detector config
 ├── requirements.txt
 └── README.md
 ```
@@ -59,91 +64,82 @@ EmoSense/
 
 ## ⚙️ Installation
 
-### 1. Clone the repository
 ```bash
-git clone https://github.com/bipanshu1007/emosense.git
-cd emosense
-```
+# 1. Clone
+git clone https://github.com/bipanshu1001/emosense-emotion-detection-system.git
+cd emosense-emotion-detection-system
 
-### 2. Create a virtual environment
-```bash
+# 2. Virtual environment
 python -m venv venv
 source venv/bin/activate        # Linux / Mac
 venv\Scripts\activate           # Windows
-```
 
-### 3. Install dependencies
-```bash
+# 3. Dependencies
 pip install -r requirements.txt
+pip install deepface            # used by the inference service
 ```
 
-### 4. Download the FER-2013 dataset
-Download `fer2013.csv` from [Kaggle — FER-2013](https://www.kaggle.com/datasets/msambare/fer2013) and place it inside the `data/` folder.
-
----
-
-## 🏋️ Training the Model
-
-```bash
-python model/train.py
-```
-
-This will:
-- Load and preprocess the FER-2013 dataset
-- Train the CNN for the configured number of epochs
-- Save the best model weights to `model/emosense_model.h5`
-- Print validation accuracy and loss curves
-
-**Training configuration (defaults):**
-
-| Parameter | Value |
-|---|---|
-| Input size | 48 × 48 grayscale |
-| Batch size | 64 |
-| Optimizer | Adam |
-| Loss | Categorical Crossentropy |
-| Epochs | 50 |
-| Validation accuracy | ~64.7% |
+> **Face-detector weights:** run `python download_model.py` (or `download_model_alt.py`) to fetch `res10_300x300_ssd_iter_140000.caffemodel` if it is not already present.
 
 ---
 
 ## 🚀 Running the App
 
-### Start the FastAPI backend
+### Start the backend
 ```bash
-uvicorn backend.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 ### Open the frontend
-Open `frontend/index.html` in your browser, or visit:
-```
-http://localhost:8000
-```
-
-The webcam feed will start automatically and display the detected emotion label overlaid on the face in real time at **~25 FPS**.
+Open `frontend.html` in your browser. It connects to the WebSocket endpoint, streams webcam frames, and overlays the detected emotion in real time.
 
 ---
 
-## 🧠 Model Architecture
+## 🔌 API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET`  | `/health` | Service + version info |
+| `POST` | `/detect/image` | Detect emotions in a single uploaded image (multipart file) |
+| `WS`   | `/detect/ws` | Stream base64 webcam frames; returns per-frame results as JSON |
+
+**Real-time note:** the WebSocket handler processes every 3rd frame to keep up with the stream without backlogging.
+
+---
+
+## 🧠 Trained Model Architecture (training track)
+
+`train_emotion_model.py` builds a transfer-learning model on top of EfficientNetB0:
 
 ```
-Input (48×48×1)
-    │
-    ▼
-Conv2D(32, 3×3) → BatchNorm → ReLU → MaxPool → Dropout(0.25)
-    │
-    ▼
-Conv2D(64, 3×3) → BatchNorm → ReLU → MaxPool → Dropout(0.25)
-    │
-    ▼
-Conv2D(128, 3×3) → BatchNorm → ReLU → MaxPool → Dropout(0.25)
-    │
-    ▼
-Flatten → Dense(256) → ReLU → Dropout(0.5)
-    │
-    ▼
-Dense(7) → Softmax
+Input (96 × 96 × 3 RGB)
+      │
+      ▼
+EfficientNetB0 (ImageNet-pretrained, last 20 layers fine-tuned)
+      │
+      ▼
+GlobalAveragePooling2D → BatchNormalization
+      │
+      ▼
+Dense(256, ReLU) → Dropout(0.5)
+      │
+      ▼
+Dense(7, Softmax)
 ```
+
+**Training configuration:**
+
+| Parameter | Value |
+|---|---|
+| Base model | EfficientNetB0 (transfer learning) |
+| Input size | 96 × 96 RGB |
+| Optimizer | Adam (lr = 1e-3) |
+| Loss | Categorical Crossentropy |
+| Augmentation | rotation, shifts, zoom, horizontal flip, brightness |
+| Callbacks | ModelCheckpoint, EarlyStopping, ReduceLROnPlateau |
+| Validation accuracy | ~64.7% |
+
+> FER-2013 is a hard benchmark — reported human-level accuracy is ~65%, so this model is competitive with human performance.
 
 ---
 
@@ -151,53 +147,33 @@ Dense(7) → Softmax
 
 | Metric | Value |
 |---|---|
-| Training Accuracy | ~72% |
-| Validation Accuracy | **64.7%** |
-| Inference Speed | **~25 FPS** |
-| Dataset Size | 35,887 images |
+| Validation accuracy (trained model) | **~64.7%** |
+| Dataset size | 35,887 images |
 | Classes | 7 emotions |
-
-> Note: FER-2013 is a challenging benchmark — human-level accuracy on FER-2013 is reported at ~65%, making this model competitive with human performance.
-
----
-
-## 📦 Requirements
-
-```
-tensorflow>=2.10
-keras
-opencv-python
-fastapi
-uvicorn
-websockets
-numpy
-pandas
-matplotlib
-scikit-learn
-```
-
-Install all at once:
-```bash
-pip install -r requirements.txt
-```
+| Real-time | WebSocket streaming, every-3rd-frame processing |
 
 ---
 
-## 🔮 Future Improvements
+## 🧰 Tech Stack
 
-- [ ] Fine-tune with EfficientNetB0 for higher accuracy
-- [ ] Add multi-face detection support
-- [ ] Deploy to cloud (AWS / Heroku)
-- [ ] Add emotion history graph in the UI
-- [ ] Export model to TensorFlow Lite for mobile deployment
+FastAPI · Uvicorn · WebSocket · DeepFace · TensorFlow / Keras · EfficientNetB0 · OpenCV · Pydantic · NumPy
+
+---
+
+## 🧪 Known Issues / TODO
+
+- [ ] `train_emotion_model.py` references `train_gen` but defines `train_datagen` — rename so the generators match before running.
+- [ ] Unify the two tracks: optionally serve the trained `emotion_model.keras` through the API instead of DeepFace.
+- [ ] `core/config.py` has a hardcoded local `MODEL_PATH` — make it relative / env-configurable.
+- [ ] Add multi-face detection and an emotion-history graph in the UI.
+- [ ] Export the model to TensorFlow Lite for mobile.
 
 ---
 
 ## 👤 Author
 
-**Bipanshu Kashyap**
-B.Tech Computer Science — Graphic Era University, Dehradun
-- GitHub: [@bipanshu1007](https://github.com/bipanshu1007)
+**Bipanshu Kashyap** — B.Tech Computer Science, Graphic Era University, Dehradun
+- GitHub: [@bipanshu1001](https://github.com/bipanshu1001)
 - LinkedIn: [bipanshu-kashyap-925785321](https://www.linkedin.com/in/bipanshu-kashyap-925785321/)
 - Email: kashyapbipanshu@gmail.com
 
@@ -205,12 +181,6 @@ B.Tech Computer Science — Graphic Era University, Dehradun
 
 ## 📄 License
 
-This project is licensed under the MIT License.
-
-```
 MIT License — free to use, modify, and distribute with attribution.
-```
-
----
 
 <p align="center">Made with ❤️ by Bipanshu Kashyap</p>
